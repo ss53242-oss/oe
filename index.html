@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เกมปลูกต้นไม้ตอบคำถาม</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://jsdelivr.net" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      min-height: 100vh;
+      font-family: 'Sarabun', sans-serif;
+    }
+    .game-card {
+      max-width: 600px;
+      border-radius: 20px;
+      border: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    }
+    .plant-stage-box {
+      height: 240px;
+      background-color: #f1f8e9;
+      border-radius: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 15px;
+      position: relative;
+      overflow: hidden;
+    }
+    .plant-svg {
+      transition: transform 0.4s ease;
+    }
+    .plant-grow-anim {
+      transform: scale(1.12);
+    }
+    .option-btn {
+      text-align: left;
+      transition: all 0.2s;
+    }
+  </style>
+</head>
+<body class="d-flex align-items-center justify-content-center p-3">
+
+  <div class="card game-card w-100 p-4">
+    <!-- ส่วนหัวและแถบความคืบหน้า -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h4 class="mb-0 text-success fw-bold">🌱 ปลูกต้นไม้แห่งความรู้</h4>
+      <span class="badge bg-success fs-6" id="stage-badge">ระยะที่ 1: เมล็ดพันธุ์</span>
+    </div>
+
+    <div class="progress mb-3" style="height: 12px;">
+      <div id="growth-bar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 0%;"></div>
+    </div>
+
+    <!-- พื้นที่แสดงต้นไม้ -->
+    <div class="plant-stage-box mb-4" id="plant-container">
+      <div id="plant-visual" class="plant-svg"></div>
+      <small class="text-muted mt-2" id="growth-text">ตอบคำถามให้ถูกเพื่อรดน้ำและใส่ปุ๋ย!</small>
+    </div>
+
+    <!-- พื้นที่คำถาม -->
+    <div id="quiz-area">
+      <h5 class="fw-bold mb-3" id="question-text">กำลังโหลดคำถาม...</h5>
+      <div class="d-grid gap-2" id="options-container"></div>
+      <div id="feedback-alert" class="alert mt-3 d-none" role="alert"></div>
+    </div>
+
+    <!-- หน้าจอเมื่อปลูกสำเร็จ -->
+    <div id="win-area" class="text-center d-none">
+      <h4 class="text-success fw-bold">🎉 ยินดีด้วย! ต้นไม้ของคุณเติบโตเต็มที่แล้ว</h4>
+      <p class="text-muted" id="final-score"></p>
+      <button class="btn btn-success px-4" onclick="resetGame()">ปลูกต้นใหม่อีกครั้ง</button>
+    </div>
+  </div>
+
+  <script>
+    // ชุดคำถาม (สามารถเพิ่มหรือแก้ไขโจทย์ได้ที่นี่)
+    const questions = [
+      {
+        q: "1. พืชใช้ก๊าซชนิดใดในกระบวนการสังเคราะห์ด้วยแสง?",
+        options: ["ก๊าซออกซิเจน", "ก๊าซคาร์บอนไดออกไซด์", "ก๊าซไนโตรเจน", "ก๊าซไฮโดรเจน"],
+        answer: 1
+      },
+      {
+        q: "2. ส่วนใดของพืชที่ทำหน้าที่ดูดน้ำและแร่ธาตุจากดิน?",
+        options: ["ใบ", "ลำต้น", "ราก", "ดอก"],
+        answer: 2
+      },
+      {
+        q: "3. สารสีเขียวในพืชที่ช่วยดูดซับพลังงานแสงคืออะไร?",
+        options: ["คลอโรฟิลล์", "เซลลูโลส", "กลูโคส", "แคโรทีน"],
+        answer: 0
+      },
+      {
+        q: "4. ก๊าซใดที่พืชปล่อยออกมาในเวลากลางวันจากการสังเคราะห์ด้วยแสง?",
+        options: ["ก๊าซมีเทน", "ก๊าซคาร์บอนมอนอกไซด์", "ก๊าซออกซิเจน", "ก๊าซฮีเลียม"],
+        answer: 2
+      },
+      {
+        q: "5. ปัจจัยใดไม่จำเป็นต่อการงอกของเมล็ดพืชทั่วไป?",
+        options: ["น้ำ", "อุณหภูมิที่เหมาะสม", "ออกซิเจน", "ปุ๋ยเคมีราคาแพง"],
+        answer: 3
+      }
+    ];
+
+    // กราฟิก SVG ของต้นไม้ในแต่ละระยะ (0 ถึง 5)
+    const plantStages = [
+      {
+        name: "ระยะที่ 1: เมล็ดพันธุ์",
+        svg: `<svg width="120" height="140" viewBox="0 0 120 140">
+                <ellipse cx="60" cy="125" rx="45" ry="10" fill="#795548"/>
+                <ellipse cx="60" cy="115" rx="10" ry="7" fill="#d7ccc8" stroke="#5d4037" stroke-width="2"/>
+              </svg>`
+      },
+      {
+        name: "ระยะที่ 2: ต้นอ่อนงอก",
+        svg: `<svg width="120" height="140" viewBox="0 0 120 140">
+                <ellipse cx="60" cy="125" rx="45" ry="10" fill="#795548"/>
+                <path d="M60 120 Q60 95 60 85" stroke="#4caf50" stroke-width="5" fill="none" stroke-linecap="round"/>
+                <ellipse cx="50" cy="85" rx="10" ry="5" transform="rotate(-25 50 85)" fill="#81c784"/>
+                <ellipse cx="70" cy="85" rx="10" ry="5" transform="rotate(25 70 85)" fill="#81c784"/>
+              </svg>`
+      },
+      {
+        name: "ระยะที่ 3: เริ่มแตกกิ่งใบ",
+        svg: `<svg width="120" height="140" viewBox="0 0 120 140">
+                <ellipse cx="60" cy="125" rx="45" ry="10" fill="#795548"/>
+                <path d="M60 120 L60 60" stroke="#388e3c" stroke-width="6" stroke-linecap="round"/>
+                <ellipse cx="42" cy="90" rx="14" ry="7" transform="rotate(-20 42 90)" fill="#66bb6a"/>
+                <ellipse cx="78" cy="85" rx="14" ry="7" transform="rotate(20 78 85)" fill="#66bb6a"/>
+                <ellipse cx="45" cy="65" rx="12" ry="6" transform="rotate(-30 45 65)" fill="#81c784"/>
+                <ellipse cx="75" cy="65" rx="12" ry="6" transform="rotate(30 75 65)" fill="#81c784"/>
+              </svg>`
+      },
+      {
+        name: "ระยะที่ 4: ต้นไม้พุ่มเขียว",
+        svg: `<svg width="140" height="150" viewBox="0 0 140 150">
+                <ellipse cx="70" cy="135" rx="50" ry="10" fill="#795548"/>
+                <rect x="64" y="80" width="12" height="55" rx="4" fill="#6d4c41"/>
+                <circle cx="70" cy="65" r="32" fill="#43a047"/>
+                <circle cx="48" cy="75" r="22" fill="#66bb6a"/>
+                <circle cx="92" cy="75" r="22" fill="#66bb6a"/>
+              </svg>`
+      },
+      {
+        name: "ระยะที่ 5: เริ่มผลิดอก",
+        svg: `<svg width="140" height="150" viewBox="0 0 140 150">
+                <ellipse cx="70" cy="135" rx="50" ry="10" fill="#795548"/>
+                <rect x="63" y="75" width="14" height="60" rx="4" fill="#5d4037"/>
+                <circle cx="70" cy="58" r="36" fill="#2e7d32"/>
+                <circle cx="45" cy="70" r="25" fill="#43a047"/>
+                <circle cx="95" cy="70" r="25" fill="#43a047"/>
+                <circle cx="55" cy="50" r="6" fill="#ffeb3b"/>
+                <circle cx="85" cy="55" r="6" fill="#ffeb3b"/>
+                <circle cx="70" cy="72" r="6" fill="#ffeb3b"/>
+              </svg>`
+      },
+      {
+        name: "ระยะที่ 6: ต้นไม้ใหญ่สมบูรณ์",
+        svg: `<svg width="160" height="160" viewBox="0 0 160 160">
+                <ellipse cx="80" cy="145" rx="55" ry="10" fill="#795548"/>
+                <rect x="72" y="80" width="16" height="65" rx="5" fill="#4e342e"/>
+                <circle cx="80" cy="58" r="42" fill="#2e7d32"/>
+                <circle cx="50" cy="72" r="28" fill="#388e3c"/>
+                <circle cx="110" cy="72" r="28" fill="#388e3c"/>
+                <circle cx="60" cy="48" r="7" fill="#ff5252"/>
+                <circle cx="98" cy="52" r="7" fill="#ff5252"/>
+                <circle cx="80" cy="75" r="7" fill="#ff5252"/>
+                <circle cx="52" cy="78" r="7" fill="#ff5252"/>
+                <circle cx="105" cy="78" r="7" fill="#ff5252"/>
+              </svg>`
+      }
+    ];
+
+    let currentQuestion = 0;
+    let growthLevel = 0;
+    let score = 0;
+    let isAnswering = false;
+
+    function updatePlantDisplay() {
+      const stage = plantStages[growthLevel];
+      const visualEl = document.getElementById("plant-visual");
+      visualEl.innerHTML = stage.svg;
+      visualEl.classList.add("plant-grow-anim");
+      setTimeout(() => visualEl.classList.remove("plant-grow-anim"), 400);
+
+      document.getElementById("stage-badge").textContent = stage.name;
+      const percent = Math.round((growthLevel / (plantStages.length - 1)) * 100);
+      document.getElementById("growth-bar").style.width = percent + "%";
+    }
+
+    function loadQuestion() {
+      isAnswering = false;
+      const feedback = document.getElementById("feedback-alert");
+      feedback.classList.add("d-none");
+
+      if (currentQuestion >= questions.length) {
+        endGame();
+        return;
+      }
+
+      const qData = questions[currentQuestion];
+      document.getElementById("question-text").textContent = qData.q;
+      const optionsContainer = document.getElementById("options-container");
+      optionsContainer.innerHTML = "";
+
+      qData.options.forEach((opt, index) => {
+        const btn = document.createElement("button");
+        btn.className = "btn btn-outline-success option-btn py-2 px-3";
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(index, btn);
+        optionsContainer.appendChild(btn);
+      });
+    }
+
+    function checkAnswer(selectedIndex, clickedBtn) {
+      if (isAnswering) return;
+      isAnswering = true;
+
+      const qData = questions[currentQuestion];
+      const feedback = document.getElementById("feedback-alert");
+      const allBtns = document.querySelectorAll(".option-btn");
+
+      if (selectedIndex === qData.answer) {
+        clickedBtn.classList.replace("btn-outline-success", "btn-success");
+        feedback.className = "alert alert-success mt-3";
+        feedback.textContent = "💧 ถูกต้อง! ต้นไม้ได้รับน้ำและเติบโตขึ้นแล้ว";
+        score++;
+        if (growthLevel < plantStages.length - 1) {
+          growthLevel++;
+          updatePlantDisplay();
+        }
+      } else {
+        clickedBtn.classList.replace("btn-outline-success", "btn-danger");
+        allBtns[qData.answer].classList.replace("btn-outline-success", "btn-success");
+        feedback.className = "alert alert-warning mt-3";
+        feedback.textContent = "🍂 ยังไม่ถูกนะ ต้นไม้เลยยังไม่โตขึ้นในรอบนี้";
+      }
+
+      setTimeout(() => {
+        currentQuestion++;
+        loadQuestion();
+      }, 1500);
+    }
+
+    function endGame() {
+      document.getElementById("quiz-area").classList.add("d-none");
+      document.getElementById("win-area").classList.remove("d-none");
